@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<title>Sync Manager V14</title>
+<style>
+  :root{--bg:#0e1116;--card:#171b22;--line:#262c36;--txt:#e6e9ee;--mut:#8a93a3;
+        --buy:#1f9d55;--sell:#d64545;--on:#2f7d4f;--off:#3a414d;--warn:#e0a526}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;
+       padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
+  h1{font-size:17px;margin:0}
+  .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--sell);margin-right:6px}
+  .dot.on{background:var(--buy)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+  .card h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 10px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .kv{color:var(--mut);font-size:12px}
+  .kv b{display:block;color:var(--txt);font-size:16px;font-variant-numeric:tabular-nums}
+  button{font:inherit;color:#fff;border:0;border-radius:10px;padding:13px 10px;background:var(--off);width:100%;
+         font-weight:600;cursor:pointer}
+  button:active{filter:brightness(1.2)}
+  button:disabled{opacity:.45}
+  .buy{background:var(--buy)} .sell{background:var(--sell)} .on{background:var(--on)}
+  .close{background:#8f2424}
+  .big{padding:18px 10px;font-size:18px}
+  input{font:inherit;width:100%;background:#0b0e12;color:var(--txt);border:1px solid var(--line);border-radius:10px;
+        padding:11px;text-align:center}
+  .row{display:flex;gap:8px;align-items:center}
+  .row>*{flex:1}
+  .warn{color:var(--warn);font-size:13px;margin-top:6px}
+  table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+  td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}
+  th{color:var(--mut);font-weight:500} td:first-child,th:first-child{text-align:left}
+  .pos{color:#4cc27f} .neg{color:#ef6b6b}
+  .log{font:12px/1.5 ui-monospace,Menlo,monospace;color:var(--mut);white-space:pre-wrap;max-height:180px;overflow:auto}
+  #login{max-width:360px;margin:20vh auto 0}
+  .hidden{display:none}
+  .seg{display:flex;gap:8px;margin-bottom:8px}
+  .lbl{font-size:12px;color:var(--mut);margin:8px 0 4px}
+</style>
+</head>
+<body>
+
+<div id="login" class="card hidden">
+  <h2>Accesso</h2>
+  <input id="tok" type="password" placeholder="Token di controllo" autocomplete="current-password">
+  <div style="height:10px"></div>
+  <button class="on" id="loginBtn">Entra</button>
+  <div id="loginErr" class="warn"></div>
+</div>
+
+<div id="app" class="hidden">
+  <div class="top">
+    <h1 id="title">Sync Manager V14</h1>
+    <div class="kv"><span id="dot" class="dot"></span><span id="conn">—</span></div>
+  </div>
+
+  <div class="card">
+    <div class="grid">
+      <div class="kv">Bid / Ask<b id="px">—</b></div>
+      <div class="kv">Equity<b id="eq">—</b></div>
+      <div class="kv">Lotti<b id="lots">—</b></div>
+      <div class="kv">P/L aperto<b id="pl">—</b></div>
+    </div>
+    <div id="warns" class="warn"></div>
+  </div>
+
+  <div class="card">
+    <h2>Trading</h2>
+    <div class="row" style="margin-bottom:8px">
+      <button class="buy big" data-cmd="BUY" data-confirm="Aprire un BUY?">BUY</button>
+      <button class="sell big" data-cmd="SELL" data-confirm="Aprire un SELL?">SELL</button>
+    </div>
+    <button class="close" data-cmd="CLOSE_ALL" data-confirm="Chiudere TUTTE le posizioni?">CLOSE ALL</button>
+  </div>
+
+  <div class="card">
+    <h2>Sync</h2>
+    <div class="seg">
+      <button id="mPRICE" data-cmd="SET_MODE" data-args="PRICE">PRICE</button>
+      <button id="mPIPS" data-cmd="SET_MODE" data-args="PIPS">PIPS</button>
+    </div>
+    <div class="seg">
+      <button id="tSL" data-toggle="SET_SYNC_SL" data-key="syncSL">SL</button>
+      <button id="tTP" data-toggle="SET_SYNC_TP" data-key="syncTP">TP</button>
+    </div>
+    <div class="seg">
+      <button id="tRISK" data-toggle="SET_RISK" data-key="risk">RISK</button>
+      <button id="tBE" data-toggle="SET_BE" data-key="beOn">BE</button>
+    </div>
+    <div class="lbl">Break Even (pips)</div>
+    <div class="row">
+      <input id="bePips" type="number" inputmode="numeric" min="1" max="10000">
+      <button id="beSet">Imposta</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>SL / TP su tutte le posizioni</h2>
+    <div class="seg">
+      <button id="sideBUY" class="buy">BUY</button>
+      <button id="sideSELL">SELL</button>
+    </div>
+    <div class="row">
+      <input id="lvSL" type="text" inputmode="decimal" placeholder="SL (vuoto = invariato)">
+      <input id="lvTP" type="text" inputmode="decimal" placeholder="TP (vuoto = invariato)">
+    </div>
+    <div style="height:8px"></div>
+    <button id="lvSet" class="on">Applica</button>
+    <div class="kv" style="margin-top:6px">Scrivi 0 per togliere SL o TP.</div>
+  </div>
+
+  <div class="card">
+    <h2>Posizioni</h2>
+    <table>
+      <thead><tr><th>Tipo</th><th>Lot</th><th>Apertura</th><th>SL</th><th>TP</th><th>P/L</th></tr></thead>
+      <tbody id="posBody"></tbody>
+    </table>
+    <div id="noPos" class="kv" style="margin-top:8px">Nessuna posizione.</div>
+  </div>
+
+  <div class="card">
+    <h2>Messaggi EA</h2>
+    <div id="log" class="log"></div>
+  </div>
+
+  <button id="logout">Esci</button>
+</div>
+
+<script>
+let token = '';
+try { token = localStorage.getItem('sltp_token') || ''; } catch (e) {}
+let st = null, side = 'BUY', timer = null;
+const $ = id => document.getElementById(id);
+
+async function api(method, url, body) {
+  const r = await fetch(url, {
+    method, headers: { 'X-Token': token, 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined, cache: 'no-store'
+  });
+  if (r.status === 401) { logout('Token non valido'); throw new Error('401'); }
+  return r.json();
+}
+
+function showLogin(err) {
+  $('app').classList.add('hidden'); $('login').classList.remove('hidden');
+  $('loginErr').textContent = err || '';
+}
+function logout(err) {
+  token = ''; try { localStorage.removeItem('sltp_token'); } catch (e) {}
+  clearInterval(timer); showLogin(err);
+}
+async function login() {
+  token = $('tok').value.trim();
+  try {
+    await api('GET', '/api/state');
+    try { localStorage.setItem('sltp_token', token); } catch (e) {}
+    $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+    start();
+  } catch (e) {}
+}
+
+function fmt(n, d) { return (typeof n === 'number') ? n.toFixed(d) : '—'; }
+
+function render(d) {
+  const s = d.state; st = s;
+  $('dot').className = 'dot' + (d.online ? ' on' : '');
+  $('conn').textContent = d.online ? 'EA online' : (d.lastSeenSec == null ? 'EA mai collegato' : 'EA offline da ' + d.lastSeenSec + ' s');
+  document.querySelectorAll('[data-cmd],[data-toggle],#beSet,#lvSet').forEach(b => b.disabled = !d.online);
+  if (!s) return;
+
+  const dg = s.digits || 2;
+  $('title').textContent = 'Sync V14 · ' + s.symbol;
+  $('px').textContent = fmt(s.bid, dg) + ' / ' + fmt(s.ask, dg);
+  $('eq').textContent = fmt(s.equity, 2) + ' ' + (s.currency || '');
+  $('lots').textContent = s.risk ? fmt(s.lots, 2) + ' / ' + fmt(s.maxLots, 2) : fmt(s.lots, 2) + ' (no limit)';
+  const pl = (s.positions || []).reduce((a, p) => a + p.profit, 0);
+  $('pl').textContent = fmt(pl, 2); $('pl').className = pl >= 0 ? 'pos' : 'neg';
+
+  const w = [];
+  if (!s.algo) w.push('Algo Trading disattivato su MT5');
+  if (d.pending) w.push(d.pending + ' comando/i in attesa');
+  $('warns').textContent = w.join(' · ');
+
+  $('mPRICE').className = s.mode === 'PRICE' ? 'on' : '';
+  $('mPIPS').className = s.mode === 'PIPS' ? 'on' : '';
+  [['tSL', 'syncSL', 'SL'], ['tTP', 'syncTP', 'TP'], ['tRISK', 'risk', 'RISK'], ['tBE', 'beOn', 'BE']].forEach(([id, k, l]) => {
+    $(id).className = s[k] ? 'on' : '';
+    $(id).textContent = l + (s[k] ? ' ON' : ' OFF');
+  });
+  if (document.activeElement !== $('bePips')) $('bePips').value = s.bePips;
+
+  const tb = $('posBody'); tb.innerHTML = '';
+  (s.positions || []).forEach(p => {
+    const tr = document.createElement('tr');
+    [p.type, fmt(p.volume, 2), fmt(p.open, dg), p.sl ? fmt(p.sl, dg) : '—', p.tp ? fmt(p.tp, dg) : '—', fmt(p.profit, 2)]
+      .forEach((v, i) => {
+        const td = document.createElement('td'); td.textContent = v;
+        if (i === 0) td.className = p.type === 'BUY' ? 'pos' : 'neg';
+        if (i === 5) td.className = p.profit >= 0 ? 'pos' : 'neg';
+        tr.appendChild(td);
+      });
+    tb.appendChild(tr);
+  });
+  $('noPos').classList.toggle('hidden', (s.positions || []).length > 0);
+  $('log').textContent = (s.log || []).join('\n');
+}
+
+async function poll() {
+  try { render(await api('GET', '/api/state')); }
+  catch (e) { if (e.message !== '401') { $('conn').textContent = 'Server non raggiungibile'; $('dot').className = 'dot'; } }
+}
+function start() { poll(); clearInterval(timer); timer = setInterval(poll, 1500); }
+
+async function cmd(c, args) {
+  try {
+    const r = await api('POST', '/api/cmd', { cmd: c, args: args || [] });
+    if (!r.ok) alert(r.error || 'Errore');
+    else setTimeout(poll, 1200);
+  } catch (e) {}
+}
+
+document.querySelectorAll('[data-cmd]').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;
+  cmd(b.dataset.cmd, b.dataset.args ? [b.dataset.args] : []);
+}));
+document.querySelectorAll('[data-toggle]').forEach(b => b.addEventListener('click', () => {
+  if (!st) return;
+  cmd(b.dataset.toggle, [st[b.dataset.key] ? '0' : '1']);
+}));
+$('beSet').onclick = () => {
+  const v = parseInt($('bePips').value, 10);
+  if (!(v >= 1 && v <= 10000)) return alert('Valore tra 1 e 10000');
+  cmd('SET_BE_PIPS', [String(v)]);
+};
+function setSide(s) {
+  side = s;
+  $('sideBUY').className = s === 'BUY' ? 'buy' : '';
+  $('sideSELL').className = s === 'SELL' ? 'sell' : '';
+}
+$('sideBUY').onclick = () => setSide('BUY');
+$('sideSELL').onclick = () => setSide('SELL');
+$('lvSet').onclick = () => {
+  const norm = v => { v = v.trim().replace(',', '.'); return v === '' ? '-1' : v; };
+  const sl = norm($('lvSL').value), tp = norm($('lvTP').value);
+  const ok = v => v === '-1' || /^\d+(\.\d+)?$/.test(v);
+  if (!ok(sl) || !ok(tp)) return alert('Prezzo non valido');
+  if (sl === '-1' && tp === '-1') return alert('Inserisci almeno SL o TP');
+  const desc = (sl === '-1' ? '' : ' SL ' + sl) + (tp === '-1' ? '' : ' TP ' + tp);
+  if (!confirm('Impostare' + desc + ' su tutte le ' + side + '?')) return;
+  cmd('SET_LEVELS', [side, sl, tp]);
+};
+$('loginBtn').onclick = login;
+$('tok').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+$('logout').onclick = () => logout('');
+
+if (token) { $('app').classList.remove('hidden'); start(); } else showLogin('');
+</script>
+</body>
+</html>
