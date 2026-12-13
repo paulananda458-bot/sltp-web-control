@@ -1,0 +1,12 @@
+{
+  "name": "sltp-web-control",
+  "version": "14.0.0",
+  "description": "Controllo da telefono per SLTP Sync Manager V14 (MT5)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
